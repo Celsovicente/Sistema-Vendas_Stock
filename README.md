@@ -1,3 +1,4 @@
+<<<<<<< HEAD
 # Sistema Integrado de Gestão de Vendas e Stock — Frontend Angular
 
 Este pacote contém **10 telas separadas**, organizadas em componentes Angular independentes:
@@ -102,3 +103,7 @@ A separação dos serviços no backend será feita com duas aplicações Spring 
 3. Criar serviços Angular para consumir as APIs.
 4. Substituir os dados fictícios por respostas reais dos backends.
 5. Tratar erros de rede, validação e estados de carregamento.
+=======
+# Sistema-Vendas_Stock
+Sistema para a cadeira de SDP2
+>>>>>>> 907d1fc9919d47c82ec5f8dfb80fc50a9e9502cc
