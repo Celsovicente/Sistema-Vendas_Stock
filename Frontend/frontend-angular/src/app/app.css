@@ -1,0 +1,28 @@
+.layout { 
+    display: flex; 
+    min-height: 100vh; 
+}
+
+.content { 
+    display: flex; 
+    flex: 1; 
+    min-width: 0; 
+    flex-direction: column; 
+}
+
+.page-area { 
+    flex: 1; 
+    width: 100%; 
+    max-width: 1450px; 
+    margin: 0 auto; 
+    padding: 30px; 
+}
+
+@media (max-width: 700px) { 
+    .layout { 
+        display: block; 
+    } 
+    .page-area { 
+        padding: 18px; 
+    } 
+}

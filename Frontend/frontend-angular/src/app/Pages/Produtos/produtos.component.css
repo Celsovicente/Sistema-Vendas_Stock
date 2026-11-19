@@ -1,0 +1,84 @@
+.cards { 
+    display: grid; 
+    grid-template-columns: repeat(4, minmax(0, 1fr)); 
+    gap: 14px; 
+    margin-bottom: 20px; 
+}
+
+.cards article, .panel, .receipt { 
+    padding: 20px; 
+    border: 1px solid #e5eaf1; 
+    border-radius: 10px; 
+    background: white; 
+}
+
+.cards span { 
+    display: block; 
+    color: #748196; 
+    font-size: 12px; 
+}
+
+.cards strong { 
+    display: block; 
+    margin-top: 14px; 
+    font-size: 24px; 
+}
+
+.panel h2 { 
+    margin-top: 0; 
+    font-size: 16px; 
+}
+
+.panel p { 
+    color: #748196; 
+    font-size: 12px; 
+}
+
+table { 
+    width: 100%; 
+    border-collapse: collapse; 
+    font-size: 12px; 
+}
+
+th, td { 
+    padding: 12px 10px; 
+    border-bottom: 1px solid #edf0f4; 
+    text-align: left; 
+}
+
+th { 
+    color: #748196; 
+    background: #fafbfd; 
+}
+
+label { 
+    display: block; 
+    margin: 14px 0; 
+    font-size: 12px; 
+}
+
+input, select { 
+    display: block; 
+    width: 100%; 
+    margin-top: 6px; 
+    padding: 10px; 
+    border: 1px solid #e5eaf1; 
+    border-radius: 6px; 
+}
+
+.form { 
+    max-width: 
+    600px; 
+}
+
+.receipt { 
+    max-width: 700px; 
+    margin: auto; 
+    padding: 32px; 
+}
+
+@media (max-width: 850px) { 
+    .cards { 
+        grid-template-columns: repeat(2, minmax(0, 1fr)); 
+    } 
+}

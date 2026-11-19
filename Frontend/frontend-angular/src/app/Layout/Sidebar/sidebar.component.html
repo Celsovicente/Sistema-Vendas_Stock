@@ -1,0 +1,33 @@
+
+<aside class="sidebar">
+
+  <div class="brand">
+    <div class="brand-logo">VS</div>
+
+    <div>
+      <strong>GestãoPro</strong>
+      <small>Vendas e Stock</small>
+    </div>
+  </div>
+
+  <p class="group-title">GESTÃO DE STOCK</p>
+
+  <nav>
+    @for (link of stockLinks; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active">
+        {{ link.name }}
+      </a>
+    }
+  </nav>
+
+  <p class="group-title second-title">GESTÃO DE VENDAS</p>
+
+  <nav>
+    @for (link of salesLinks; track link.path) {
+      <a [routerLink]="link.path" routerLinkActive="active">
+        {{ link.name }}
+      </a>
+    }
+  </nav>
+
+</aside>

@@ -1,0 +1,28 @@
+.header { 
+    min-height: 66px; 
+    display: flex; 
+    align-items: center; 
+    justify-content: space-between; 
+    padding: 0 30px; 
+    border-bottom: 1px solid var(--border); 
+    background: white; 
+    font-size: 12px; 
+}
+
+.muted { 
+    color: var(--muted); 
+}
+
+.environment { 
+    display: flex; 
+    align-items: center; 
+    gap: 8px; color: 
+    var(--muted); 
+}
+
+.dot { 
+    width: 8px; 
+    height: 8px; 
+    border-radius: 50%; 
+    background: #19a66a; 
+}
