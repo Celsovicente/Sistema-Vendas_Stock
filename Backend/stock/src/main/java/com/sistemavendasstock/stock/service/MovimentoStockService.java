@@ -3,159 +3,192 @@ Tema: Gestão de Stock e Vendas
 Nome: Celso Segunda Vicente
 Numero: 33019
 Ficheiro: MovimentoStockService.java
-Data: 20/12/2026
+Data: 29/12/2026
 --------------------------------------*/
 package com.sistemavendasstock.stock.service;
 import com.sistemavendasstock.stock.model.MovimentoStock;
 import com.sistemavendasstock.stock.model.Produto;
-import com.sistemavendasstock.stock.service.ProdutoService;
-import com.sistemavendasstock.stock.repository.ProdutoRepository;
 import com.sistemavendasstock.stock.model.enuns.TipoMovimento;
 import com.sistemavendasstock.stock.dto.MovimentoStockRequestDTO;
 import com.sistemavendasstock.stock.dto.MovimentoStockResponseDTO;
 import com.sistemavendasstock.stock.repository.MovimentoStockRepository;
-import org.apache.tomcat.util.http.parser.HttpParser;
+import com.sistemavendasstock.stock.repository.ProdutoRepository;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.stream.Collector;
 import java.util.stream.Collectors;
 
 @Service
-public class MovimentoStockService
+public class MovimentoStockService 
 {
     private final ProdutoService produtoService;
-    private ProdutoRepository produtoRepository;
-    private final MovimentoStockRepository movimentoRespository;
+    private final ProdutoRepository produtoRepository;
+    private final MovimentoStockRepository movimentoRepository;
 
-    public MovimentoStockService(MovimentoStockRepository movimentoRepository, ProdutoService produtoService)
+    public MovimentoStockService(MovimentoStockRepository movimentoRepository, ProdutoService produtoService, ProdutoRepository produtoRepository) 
     {
-        this.movimentoRespository = movimentoRepository;
+        this.movimentoRepository = movimentoRepository;
         this.produtoService = produtoService;
+        this.produtoRepository = produtoRepository;
     }
 
-    public void validarDados(String dados, String mensagem)
+    public void validarDados(String dados, String mensagem) 
     {
-        if(dados == null || dados.isBlank())
+        if (dados == null || dados.isBlank()) 
         {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensagem);
         }
     }
 
-    public void validarTipo(TipoMovimento tipo, String mensagem)
+    public void validarTipo(TipoMovimento tipo, String mensagem) 
     {
-        if(tipo == null)
+        if (tipo == null) 
         {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensagem);
         }
     }
 
-    public MovimentoStockResponseDTO criar(MovimentoStockRequestDTO dados)
+    public void validarQuantidade(Integer quantidade, String mensagem) 
     {
-       validarDados(dados.produtoId(), "O id do produto não pode ser nulo");
-       validarTipo(dados.tipo(), "O tipo de movimento não pode ser nulo");
-       validarDados(dados.motivo(), "O motivo não pode ser nulo");
-       validarQuantidade(dados.quantidade(), "A quantidade não pode ser negativa");
-
-       Produto produto = produtoService.procurar(dados.produtoId());
-       Integer quantidadeAnterior = produto.getQuantidade();
-       Integer novaQuantidade;
-
-       switch (dados.tipo()) 
+        if (quantidade == null || quantidade < 0) 
         {
-            case ENTRADA, DEVOLUCAO ->
-            {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensagem);
+        }
+    }
+
+    public void validarStockDisponivel(Integer stock, Integer quantidade) 
+    {
+        if(stock == null || quantidade == null || stock < quantidade) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Stock insuficiente para realizar esta operação.");
+        }
+    }
+
+    // CRUD
+    public MovimentoStockResponseDTO criar(MovimentoStockRequestDTO dados) 
+    {
+        if (dados == null) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Os dados do movimento são obrigatórios.");
+        }
+
+        validarDados(dados.produtoId(), "O ID do produto é obrigatório.");
+        validarTipo(dados.tipo(), "O tipo de movimento é obrigatório.");
+        validarDados(dados.motivo(), "O motivo é obrigatório.");
+        validarQuantidade(dados.quantidade(),
+                "A quantidade não pode ser negativa.");
+
+        if (dados.tipo() != TipoMovimento.AJUSTE && dados.quantidade() == 0) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A quantidade deve ser maior que zero.");
+        }
+
+        if (dados.tipo() == TipoMovimento.DEVOLUCAO) 
+        {
+            validarDados(dados.referenciaId(),"A referência da devolução é obrigatória.");
+        }
+
+        Produto produto = produtoService.procurar(dados.produtoId());
+        Integer quantidadeAnterior = produto.getQuantidade();
+
+        if (quantidadeAnterior == null || quantidadeAnterior < 0) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A quantidade atual do produto é inválida.");
+        }
+
+        Integer novaQuantidade;
+
+        switch (dados.tipo()) 
+        {
+            case ENTRADA, DEVOLUCAO -> {
                 novaQuantidade = quantidadeAnterior + dados.quantidade();
-                break;
             }
-            case SAIDA, PERDA ->
-            {
+
+            case SAIDA, PERDA -> {
                 validarStockDisponivel(quantidadeAnterior, dados.quantidade());
                 novaQuantidade = quantidadeAnterior - dados.quantidade();
-                break;
             }
-            case AJUSTE ->
-            {
+
+            case AJUSTE -> {
                 novaQuantidade = dados.quantidade();
-                break;
             }
-            default ->
-            {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Tipo de movimento inválido");
-                break;
-            }    
-       }
-       produto.setQuantidade(novaQuantidade);
-       produtoService.atualizar(produto);
-       
-       MovimentoStock movimento = new MovimentoStock();
 
-       movimento.setProdutoId(dados.produtoId());
-       movimento.setTipo(dados.tipo());
-       movimento.setMotivo(dados.motivo());
-       movimento.setReferenciaId(dados.referenciaId());
-       movimento.setQuantidade(dados.quantidade());
-       movimento.setQuantidadeAnterior(dados.quantidadeAnterior());
-       movimento.setNovaQuantidade(dados.novaQuantidade());
-       movimento.setDataCriacao(LocalDateTime.now());
-
-       MovimentoStock salvar = movimentoRespository.save(movimento);
-       converterParaDTO(salvar);
-    }
-
-    public MovimentoStockResponseDTO atualizar(String id, MovimentoStockRequestDTO dados)
-    {
-        MovimentoStock movimento = procurar(id);
-        
-       validarDados(dados.produtoId(), "O id do produto não pode ser nulo");
-       validarTipo(dados.tipo(), "O tipo de movimento não pode ser nulo");
-       validarDados(dados.motivo(), "O motivo não pode ser nulo");
-       validarQuantidade(dados.quantidade(), "A quantidade não pode ser negativa");
-
-       if(movimento.getProdutoId().equals(dados.produtoId()) && movimentoRespository.existexistsByProdutoId(dados.produtoId()))
-       {
-           throw new ResponseStatusException(HttpStatus.CONFLICT,"Já existe um produto com este código");
-       }
-
-       movimento.setProdutoId(dados.produtoId());
-       movimento.setTipo(dados.tipo());
-       movimento.setMotivo(dados.motivo());
-       movimento.setReferenciaId(dados.referenciaId());
-       MovimentoStock salvar = movimentoRespository.save(movimento);
-       converterParaDTO(salvar);
-    }
-
-    public void eliminarMovimento(String id)
-    {
-        MovimentoStock movimento = procurar(id);
-        movimentoRespository.delete(movimento);
-    }
-
-    /*----- Principais Operações -----*/
-    public MovimentoStockResponseDTO registrarEntrada(String produtoId, Integer quantidade, String motivo)
-    {
-        Produto produto = produtoRepository.findById(produtoId)
-        .orElseThrow(() -> new RuntimeException("Produto não encontrado"));
-
-        if(quantidade == null || quantidade <= 0)
-        {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "A quantidade deve ser maior que zero");
+            default -> throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Tipo de movimento inválido.");
         }
 
-        if(motivo == null || motivo.isBlank())
+        produto.setQuantidade(novaQuantidade);
+        produtoRepository.save(produto);
+
+        MovimentoStock movimento = new MovimentoStock();
+
+        movimento.setProdutoId(dados.produtoId());
+        movimento.setTipo(dados.tipo());
+        movimento.setMotivo(dados.motivo());
+        movimento.setReferenciaId(dados.referenciaId());
+        movimento.setQuantidade(dados.quantidade());
+        movimento.setQuantidadeAnterior(quantidadeAnterior);
+        movimento.setNovaQuantidade(novaQuantidade);
+        movimento.setDataCriacao(LocalDateTime.now());
+
+        return converterParaDTO(movimentoRepository.save(movimento));
+    }
+
+    public MovimentoStockResponseDTO atualizar(String id, MovimentoStockRequestDTO dados) 
+    {
+        MovimentoStock movimento = procurar(id);
+
+        if (dados == null) 
         {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O motivo é obrigatório");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Os dados do movimento são obrigatórios.");
         }
+
+        validarDados(dados.motivo(), "O motivo é obrigatório.");
+
+    
+        if (!movimento.getProdutoId().equals(dados.produtoId()) || movimento.getTipo() != dados.tipo() ||
+            !movimento.getQuantidade().equals(dados.quantidade())) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Não é permitido alterar o produto, tipo ou quantidade de um movimento registado.");
+        }
+
+        movimento.setMotivo(dados.motivo());
+        movimento.setReferenciaId(dados.referenciaId());
+        return converterParaDTO(movimentoRepository.save(movimento));
+    }
+
+    public void eliminarMovimento(String id) 
+    {
+        procurar(id);
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não é permitido eliminar um movimento registado, pois ele faz parte do histórico do stock.");
+    }
+
+    // Funções Primordias
+    public MovimentoStockResponseDTO registrarEntrada(String produtoId, Integer quantidade, String motivo) 
+    {
+        Produto produto = produtoService.procurar(produtoId);
+        validarQuantidade(quantidade, "A quantidade é obrigatória.");
+
+        if (quantidade == 0) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A quantidade deve ser maior que zero.");
+        }
+
+        validarDados(motivo, "O motivo é obrigatório.");
 
         Integer quantidadeAnterior = produto.getQuantidade();
+
+        if (quantidadeAnterior == null || quantidadeAnterior < 0) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A quantidade atual é inválida.");
+        }
+
         Integer novaQuantidade = quantidadeAnterior + quantidade;
         produto.setQuantidade(novaQuantidade);
         produtoRepository.save(produto);
 
-         MovimentoStock movimento = new MovimentoStock();
+        MovimentoStock movimento = new MovimentoStock();
 
         movimento.setProdutoId(produtoId);
         movimento.setTipo(TipoMovimento.ENTRADA);
@@ -163,139 +196,205 @@ public class MovimentoStockService
         movimento.setQuantidadeAnterior(quantidadeAnterior);
         movimento.setNovaQuantidade(novaQuantidade);
         movimento.setMotivo(motivo);
-        MovimentoStock salvo = movimentoRespository.save(movimento);
-        return converterParaDTO(salvo);
+        movimento.setDataCriacao(LocalDateTime.now());
+
+        return converterParaDTO(movimentoRepository.save(movimento));
     }
 
-    public MovimentoStockResponseDTO registarSaida(String produtoId, Integer quantidade, String motivo)
+    public MovimentoStockResponseDTO registarSaida(String produtoId, Integer quantidade, String motivo) 
     {
-        Produto produto = produtoRepository.findById(produtoId)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "O id deste produto não foi encontrado"));
-    
-        if(quantidade == null || quantidade <= 0)
+        Produto produto = produtoService.procurar(produtoId);
+        validarQuantidade(quantidade, "A quantidade é obrigatória.");
+
+        if (quantidade == 0) 
         {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O valor da quantidade não pode ser negativo");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A quantidade deve ser maior que zero.");
         }
 
-        if(motivo == null || motivo.isBlank())
-        {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O motivo não pode ser nulo.");
-        }
+        validarDados(motivo, "O motivo é obrigatório.");
 
-        Integer quantidadeAtual = produto.getQuantidade();
+        Integer quantidadeAnterior = produto.getQuantidade();
 
-        if(quantidade > quantidadeAtual)
-        {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não temos quantidades suficientes");
-        }
+        validarStockDisponivel(quantidadeAnterior, quantidade);
 
-        Integer quantidadePedida = quantidade - quantidadeAtual;
+        Integer novaQuantidade = quantidadeAnterior - quantidade;
+
+        produto.setQuantidade(novaQuantidade);
         produtoRepository.save(produto);
 
         MovimentoStock movimento = new MovimentoStock();
+
         movimento.setProdutoId(produtoId);
         movimento.setTipo(TipoMovimento.SAIDA);
         movimento.setQuantidade(quantidade);
-        movimento.setQuantidadeAnterior(quantidadeAtual);
-        movimento.setNovaQuantidade(quantidadePedida);
+        movimento.setQuantidadeAnterior(quantidadeAnterior);
+        movimento.setNovaQuantidade(novaQuantidade);
         movimento.setMotivo(motivo);
+        movimento.setDataCriacao(LocalDateTime.now());
 
-        MovimentoStock movimentoGuardado = movimentoRespository.save(movimento);
-        return converterParaDTO(movimentoGuardado);
+        return converterParaDTO(movimentoRepository.save(movimento));
     }
 
-    public MovimentoStockResponseDTO registarAjuste(String produtoId, Integer novaQuantidade, String motivo)
+    public MovimentoStockResponseDTO registarAjuste(String produtoId, Integer novaQuantidade, String motivo) 
     {
-        Produto produto = produtoRepository.findById(produtoId)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "O id deste produto não foi encontrado"));
-    
-        if(novaQuantidade == null || novaQuantidade <= 0)
+        Produto produto = produtoService.procurar(produtoId);
+
+        validarQuantidade(novaQuantidade,"A nova quantidade não pode ser negativa.");
+        validarDados(motivo, "O motivo é obrigatório.");
+
+        Integer quantidadeAnterior = produto.getQuantidade();
+
+        if (quantidadeAnterior == null || quantidadeAnterior < 0) 
         {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O valor da quantidade não pode ser negativo");
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A quantidade atual é inválida.");
         }
 
-        if(motivo == null || motivo.isBlank())
-        {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "O motivo não pode ser nulo.");
-        }
-
-        Integer quantidadeAtual = produto.getQuantidade();
-
-        if(quantidade > quantidadeAtual)
-        {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Não temos quantidades suficientes");
-        }
-
-        Integer quantidadePedida = quantidade - quantidadeAtual;
+        produto.setQuantidade(novaQuantidade);
         produtoRepository.save(produto);
 
         MovimentoStock movimento = new MovimentoStock();
+
         movimento.setProdutoId(produtoId);
-        movimento.setTipo(TipoMovimento.SAIDA);
-        movimento.setQuantidade(quantidade);
-        movimento.setQuantidadeAnterior(quantidadeAtual);
-        movimento.setNovaQuantidade(quantidadePedida);
+        movimento.setTipo(TipoMovimento.AJUSTE);
+        movimento.setQuantidade(novaQuantidade);
+        movimento.setQuantidadeAnterior(quantidadeAnterior);
+        movimento.setNovaQuantidade(novaQuantidade);
         movimento.setMotivo(motivo);
+        movimento.setDataCriacao(LocalDateTime.now());
 
-        MovimentoStock movimentoGuardado = movimentoRespository.save(movimento);
-        return converterParaDTO(movimentoGuardado);
+        return converterParaDTO(movimentoRepository.save(movimento));
     }
 
-    /* Listagens */
-    private MovimentoStock procurar(String id)
+    public MovimentoStockResponseDTO registarDevolucao(String produtoId, Integer quantidade, String motivo, String referenciaId) 
     {
-        return movimentoRespository.findById(id)
-        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Id não encotrado"));
+        Produto produto = produtoService.procurar(produtoId);
+        validarQuantidade(quantidade, "A quantidade é obrigatória.");
+
+        if (quantidade == 0) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A quantidade deve ser maior que zero.");
+        }
+
+        validarDados(motivo, "O motivo é obrigatório.");
+        validarDados(referenciaId, "A referência é obrigatória.");
+
+        Integer quantidadeAnterior = produto.getQuantidade();
+
+        if (quantidadeAnterior == null || quantidadeAnterior < 0) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A quantidade atual é inválida.");
+        }
+
+        Integer novaQuantidade = quantidadeAnterior + quantidade;
+
+        produto.setQuantidade(novaQuantidade);
+        produtoRepository.save(produto);
+
+        MovimentoStock movimento = new MovimentoStock();
+
+        movimento.setProdutoId(produtoId);
+        movimento.setTipo(TipoMovimento.DEVOLUCAO);
+        movimento.setQuantidade(quantidade);
+        movimento.setQuantidadeAnterior(quantidadeAnterior);
+        movimento.setNovaQuantidade(novaQuantidade);
+        movimento.setMotivo(motivo);
+        movimento.setReferenciaId(referenciaId);
+        movimento.setDataCriacao(LocalDateTime.now());
+        return converterParaDTO(movimentoRepository.save(movimento));
     }
 
-    public List<MovimentoStockResponseDTO> listarTodos()
+    public MovimentoStockResponseDTO registarPerda(String produtoId, Integer quantidade, String motivo) 
     {
-        return movimentoRespository.findAll().stream()
-        .map(this::converterParaDTO).collect(Collectors.toList());
+        Produto produto = produtoService.procurar(produtoId);
+        validarQuantidade(quantidade, "A quantidade é obrigatória.");
+
+        if (quantidade == 0) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"A quantidade deve ser maior que zero.");
+        }
+
+        validarDados(motivo, "O motivo é obrigatório.");
+
+        Integer quantidadeAnterior = produto.getQuantidade();
+
+        validarStockDisponivel(quantidadeAnterior, quantidade);
+
+        Integer novaQuantidade = quantidadeAnterior - quantidade;
+
+        produto.setQuantidade(novaQuantidade);
+        produtoRepository.save(produto);
+
+        MovimentoStock movimento = new MovimentoStock();
+
+        movimento.setProdutoId(produtoId);
+        movimento.setTipo(TipoMovimento.PERDA);
+        movimento.setQuantidade(quantidade);
+        movimento.setQuantidadeAnterior(quantidadeAnterior);
+        movimento.setNovaQuantidade(novaQuantidade);
+        movimento.setMotivo(motivo);
+        movimento.setDataCriacao(LocalDateTime.now());
+        return converterParaDTO(movimentoRepository.save(movimento));
     }
 
-    public MovimentoStockResponseDTO listarPorId(String id)
+    // Listagens
+    public MovimentoStock procurar(String id) 
+    {
+        validarDados(id, "O ID do movimento é obrigatório.");
+        return movimentoRepository.findById(id)
+        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Movimento não encontrado."));
+    }
+
+    public List<MovimentoStockResponseDTO> listarTodos() 
+    {
+        return movimentoRepository.findAll().stream().map(this::converterParaDTO).collect(Collectors.toList());
+    }
+
+    public MovimentoStockResponseDTO listarPorId(String id) 
     {
         return converterParaDTO(procurar(id));
     }
 
-    public List<MovimentoStockResponseDTO> listarPorTipoMovimento(TipoMovimento tipo)
+    public List<MovimentoStockResponseDTO> listarPorTipoMovimento(TipoMovimento tipo) 
     {
-        validarTipo(tipo, null);
-        return movimentoRespository.findByTipoMovimento(tipo).stream().map(this::converterParaDTO).collect(Collectors.toList());
+        validarTipo(tipo, "O tipo de movimento é obrigatório.");
+        return movimentoRepository.findByTipo(tipo).stream().map(this::converterParaDTO).collect(Collectors.toList());
     }
 
-    public List<MovimentoStockResponseDTO> listarPorProduto(String produtoId)
+    public List<MovimentoStockResponseDTO> listarPorProduto(String produtoId) 
     {
-        validarDados(produtoId, "O id do produto não pode ser nulo");
-        return movimentoRespository.findByProdutoId(produtoId).stream().map(this::converterParaDTO).collect(Collectors.toList());
+        validarDados(produtoId, "O ID do produto é obrigatório.");
+        return movimentoRepository.findByProdutoId(produtoId).stream().map(this::converterParaDTO).collect(Collectors.toList());
     }
 
-    public List<MovimentoStockResponseDTO> listarPorMotivo(String motivo)
+    public List<MovimentoStockResponseDTO> listarPorMotivo(String motivo) 
     {
-        validarDados(motivo, "O motivo não pode ser nulo");
-        return movimentoRespository.findByMotivo(motivo).stream().map(this::converterParaDTO).collect(Collectors.toList());
+        validarDados(motivo, "O motivo é obrigatório.");
+        return movimentoRepository.findByMotivo(motivo).stream().map(this::converterParaDTO).collect(Collectors.toList());
     }
 
-    public List<MovimentoStockResponseDTO> listarPorPeriodo(LocalDateTime inicio, LocalDateTime fim)
+    public List<MovimentoStockResponseDTO> listarPorPeriodo(LocalDateTime inicio, LocalDateTime fim) 
     {
-        return movimentoRespository.findByPeriodo(inicio, fim).stream().map(this::converterParaDTO)
-        .collect(Collectors.toList());
+        if (inicio == null || fim == null || inicio.isAfter(fim)) 
+        {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"O período indicado é inválido.");
+        }
+        return movimentoRepository.findByDataCriacaoBetween(inicio, fim).stream().map(this::converterParaDTO).collect(Collectors.toList());
     }
 
-    public MovimentoStockResponseDTO consultarUltimoMovimento(String produtoId)
+    public MovimentoStockResponseDTO consultarUltimoMovimento(String produtoId) 
     {
-        MovimentoStock movimento = movimentoRespository.findFirstByProdutoIdOrderByDataCriacaoDesc(produtoId)
+        validarDados(produtoId, "O ID do produto é obrigatório.");
+        MovimentoStock movimento = movimentoRepository.findFirstByProdutoIdOrderByDataCriacaoDesc(produtoId)
         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Nenhum movimento encontrado para este produto."));
-        return converterParaDTO(procurar(produtoId));
+        return converterParaDTO(movimento);
     }
 
-    public List<MovimentoStockResponseDTO> listarRecentes()
+    public List<MovimentoStockResponseDTO> listarRecentes() 
     {
-
+        return movimentoRepository.findTop10ByOrderByDataCriacaoDesc().stream().map(this::converterParaDTO).collect(Collectors.toList());
     }
 
-    private MovimentoStockResponseDTO converterParaDTO(MovimentoStock dados)
+    public MovimentoStockResponseDTO converterParaDTO(MovimentoStock dados) 
     {
         return new MovimentoStockResponseDTO(
             dados.getId(),
@@ -309,66 +408,23 @@ public class MovimentoStockService
             dados.getDataCriacao());
     }
 
-    /* Funções auxiliares  */
-    public void validarQuantidade(Integer quantidade, String mensagem)
+    // Funções Auxiliares
+    public Integer calcularSaldoAtual(String id) 
     {
-        if(quantidade == null || quantidade <= 0)
+        Produto produto = produtoService.procurar(id);
+        if (produto.getQuantidade() == null || produto.getQuantidade() < 0) 
         {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, mensagem);
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Quantidade de stock inválida.");
+        }
+        return produto.getQuantidade();
+    }
+
+    public void verificarMovimentoPorReferencia(String referenciaId) 
+    {
+        validarDados(referenciaId, "A referência é obrigatória.");
+        if (movimentoRepository.findByReferenciaId(referenciaId).isEmpty()) 
+        {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND,"Nenhum movimento encontrado para esta referência.");
         }
     }
-    
-    public void validarTipoMovimento(TipoMovimento tipo)
-    {
-        if(tipo == null)
-        {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Esse tipo de movimvento não é válido");
-        }
-    }
-
-    public void saldoAtual()
-    {
-    }
-
-    public void validarStockDisponivel(Integer stock, Integer quantidade)
-    {
-        if(stock == null ||  stock < quantidade)
-        {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Stock insuficiente para realizar esta operação");
-        }
-    }
-
-    public void verificarMovimentoPorReferencia(String referenciaId)
-    {
-    }
-
-/* 
-1. Operações principais
-- registarEntrada()
-- registarSaida()
-- registarAjuste()
-- registarDevolucao()
-- registarPerda()
-
-2. Consultas
-- listarTodos()
-- listarPorId()
-- listarPorProduto()
-- listarPorTipo()
-- listarPorPeriodo()
-- listarRecentes()
-
-3. Validações e controlo
-- procurar()
-- validarQuantidade()
-- validarStockDisponivel()
-- calcularSaldoAtual()
-- verificarMovimentoPorReferencia()
-
-4. Integração
-- processarSaidaPorVenda()
-- processarDevolucaoPorVenda()
-- processarCancelamentoVenda()
-*/
 }
-
