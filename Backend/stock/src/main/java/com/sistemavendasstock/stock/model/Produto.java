@@ -5,8 +5,7 @@ Numero: 33019
 Ficheiro: Produto.java
 Data: 22/11/2026
 --------------------------------------*/
-package com.sistema.stock.model;
-
+package com.sistemavendasstock.stock.model;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import java.time.LocalDateTime;
@@ -16,7 +15,6 @@ public class Produto
 {
     @Id
     private String id;
-
     private String nome, descricao, codigo, categoria, unidade;
     private Integer quantidade, estoqueMinimo;
     private Boolean ativo;
@@ -71,7 +69,7 @@ public class Produto
         return quantidade;
     }
 
-    public Integer getEstoqueMinimo()
+    public Integer getEstoqueMinimo() 
     {
         return estoqueMinimo;
     }
@@ -127,7 +125,7 @@ public class Produto
         this.quantidade = quantidade;
     }
 
-    public void getEstoqueMinimo(Integer estoqueMinimo)
+    public void setEstoqueMinimo(Integer estoqueMinimo)
     {
         this.estoqueMinimo = estoqueMinimo;
     }
